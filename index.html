@@ -7,6 +7,7 @@
 <style>
   :root{--bg:#f4f6fa;--card:#fff;--ink:#1b2333;--mut:#667085;--line:#e3e7ee;--pri:#0b4ea2;--yes:#1a7f4b;--no:#c0392b;--may:#b7791f}
   *{box-sizing:border-box}
+  [hidden]{display:none!important}
   body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:16px}
   header{background:var(--pri);color:#fff;padding:18px 16px}
   header h1{margin:0;font-size:20px}
@@ -85,6 +86,27 @@
   .hist{margin:8px 0 0;padding:0;list-style:none;font-size:12px;color:var(--mut)}
   .hist li{padding:5px 0;border-top:1px dashed var(--line)}
   .hist li b{color:var(--ink)}
+  .person{display:block;border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px}
+  .person .p-top{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center}
+  .person .p-extra{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+  .person .p-extra select,.person .p-extra input{padding:9px;font-size:14px}
+  @media(max-width:480px){.person .p-top{grid-template-columns:1fr auto}.person .p-top .seg{grid-column:1/-1;order:3}}
+  .trk{font-size:11px;padding:3px 8px;border-radius:20px;font-weight:600}
+  .tr-update{background:#e6efff;color:#0b4ea2}.tr-nps{background:#fff3df;color:#8a5a00}.tr-finish{background:#e3f5ea;color:#1a7f4b}
+  .dept{font-size:11px;padding:3px 8px;border-radius:20px;background:#f1f3f7;color:#344054}
+  .dchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .dchips span{font-size:12px;background:#f1f3f7;border-radius:20px;padding:4px 10px}
+  .dealbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .dealbtns button{border:2px solid var(--line);background:#fff;border-radius:12px;padding:14px 6px;font-size:14px;font-weight:700;color:var(--pri);cursor:pointer}
+  .dealbtns button small{display:block;font-weight:400;color:var(--mut);font-size:11px;margin-top:3px}
+  .dealbtns button.on{border-color:var(--pri);background:#eef4ff}
+  table.deals{width:100%;border-collapse:collapse;font-size:14px}
+  table.deals th{background:var(--pri);color:#fff;text-align:left;padding:9px 8px;font-size:13px}
+  table.deals th.pr,table.deals td.pr{text-align:right;white-space:nowrap}
+  table.deals td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  table.deals tr:nth-child(even) td{background:#f7f9fc}
+  table.deals input{padding:7px;font-size:14px}
+  table.deals td.pr input{width:84px;text-align:right}
 </style>
 </head>
 <body>
@@ -133,6 +155,15 @@
         <div class="stat"><b id="fPending">–</b><span>Pending</span></div>
         <div class="stat"><b id="fNot" style="color:var(--no)">–</b><span>Not interested</span></div>
       </div>
+      <div class="meta muted" style="font-size:13px;margin-top:14px">Tracking (all employees asked)</div>
+      <div class="stats" style="margin-top:6px;grid-template-columns:repeat(4,1fr)">
+        <div class="stat"><b id="tUpdate" style="color:var(--pri)">–</b><span>Update</span></div>
+        <div class="stat"><b id="tNps" style="color:var(--may)">–</b><span>NPS pending</span></div>
+        <div class="stat"><b id="tFinish" style="color:var(--yes)">–</b><span>Contact finish</span></div>
+        <div class="stat"><b id="tNone">–</b><span>Not set</span></div>
+      </div>
+      <div class="meta muted" style="font-size:13px;margin-top:14px">People asked by department</div>
+      <div class="dchips" id="deptChips"><span>–</span></div>
       <p class="muted" id="lastUpd" style="font-size:12px;margin:12px 0 0"></p>
     </div>
 
@@ -143,6 +174,7 @@
     <label for="loginName">Your name *</label>
     <input id="loginName" required maxlength="80" list="surveyorList" placeholder="e.g. Gurdit Singh">
     <datalist id="surveyorList"></datalist>
+    <datalist id="deptList"></datalist>
     <div class="actions"><button type="submit" class="btn pri">Start</button></div>
   </form>
 
@@ -158,6 +190,7 @@
     <div class="tabs" role="tablist">
       <button data-tab="add" class="on">+ Add entry</button>
       <button data-tab="mine">My entries</button>
+      <button data-tab="deals">Colleague deals</button>
     </div>
 
     <!-- ADD -->
@@ -204,6 +237,34 @@
       </div>
     </section>
 
+    <!-- COLLEAGUE DEALS -->
+    <section data-pane="deals" hidden>
+      <div class="card">
+        <h2>Colleague deals</h2>
+        <div class="dealbtns">
+          <button type="button" data-deal="iphone">iPhone<small>Apple</small></button>
+          <button type="button" data-deal="android">Samsung<small>Google &amp; HONOR</small></button>
+          <button type="button" data-deal="sim">SIM deal<small>SIM Only</small></button>
+        </div>
+      </div>
+      <div class="card" id="dealCard" hidden>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+          <h2 style="margin:0" id="dealTitle"></h2>
+          <button class="btn ghost small" id="dealEdit">✎ Edit prices</button>
+        </div>
+        <input type="search" id="dealSearch" placeholder="Search device…">
+        <div style="overflow-x:auto"><table class="deals" id="dealTable"></table></div>
+        <div class="actions" id="dealEditBar" hidden>
+          <button type="button" class="btn ghost small" id="dealAddRow">+ Add row</button>
+          <span style="flex:1"></span>
+          <button type="button" class="btn ghost" id="dealCancel">Cancel</button>
+          <button type="button" class="btn pri" id="dealSave">Save prices</button>
+        </div>
+        <div class="msg" id="dealMsg"></div>
+        <p class="muted" id="dealUpd" style="font-size:12px;margin:8px 0 0"></p>
+      </div>
+    </section>
+
   </div>
 </main>
 
@@ -219,8 +280,13 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyia4kgS6J4kUQY-Vl7zauZ
   const STATUS = {yes:"Knows", no:"Doesn't know", may:"Not sure"};
   const LOCAL_KEY = "tm_survey_entries";
   const STAGE = {pending:"Update pending", interested:"Interested", contract:"Has contract elsewhere", joined:"Joined Tesco Mobile", not_interested:"Not interested"};
+  const TRACK = {update:"Update", nps:"NPS pending", finish:"Contact finish"};
+  const DEPTS = ["Checkouts","Customer Service Desk","Grocery","Fresh","Bakery","Produce","Dairy & Frozen","Home / GM","F&F Clothing","Online / Dotcom","Warehouse / Replen","Night shift","Café","Pharmacy","Security","Cash office","Management"];
+  const DEALS_ID = "__deals__";
+  const isDeals = e => e && (e.id===DEALS_ID || e.location===DEALS_ID);
   const stageOf = p => (p.follow && STAGE[p.follow.stage]) ? p.follow.stage : "pending";
   let entries = [], editingId = null, me = "";
+  let deals = null, dealsRec = null, dealTab = "", dealEditing = false;
   const norm = s => String(s||"").trim().replace(/\s+/g," ").toLowerCase();
   const nice = s => String(s||"").trim().replace(/\s+/g," ").replace(/\b\w/g,c=>c.toUpperCase());
 
@@ -254,7 +320,13 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyia4kgS6J4kUQY-Vl7zauZ
 
   async function load(showLoading){
     if (showLoading){ $("mineList").innerHTML = '<p class="muted">Loading entries…</p>'; }
-    try{ entries = await store.list(); render(); }
+    try{
+      const all = await store.list();
+      const d = all.filter(isDeals).sort((a,b)=>(String(b.updatedAt)>String(a.updatedAt)?1:-1))[0];
+      if (d){ try{ const j = JSON.parse(d.comments||""); if(j && j.iphone){ deals = j; dealsRec = d; } }catch(e){} }
+      entries = all.filter(e=>!isDeals(e));
+      render(); if(!dealEditing) renderDeal();
+    }
     catch(e){ $("mineList").innerHTML = '<p class="muted">Couldn\'t load entries. Check your connection and tap Refresh.</p>'; }
   }
   document.querySelectorAll(".refresh").forEach(b=>b.onclick=()=>load(true));
@@ -300,13 +372,24 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyia4kgS6J4kUQY-Vl7zauZ
     });
     const x = document.createElement("button"); x.type="button"; x.className="x"; x.textContent="×"; x.title="Remove";
     x.onclick = ()=>{ row.remove(); if(!$("people").children.length) addPersonRow(); };
-    row.append(inp, seg, x);
+    inp.className = "p-name";
+    const top = document.createElement("div"); top.className = "p-top"; top.append(inp, seg, x);
+    const extra = document.createElement("div"); extra.className = "p-extra";
+    const trk = document.createElement("select"); trk.className = "p-track";
+    trk.innerHTML = `<option value="">Tracking…</option>` + Object.keys(TRACK).map(k=>`<option value="${k}">${TRACK[k]}</option>`).join("");
+    trk.value = p.track || "";
+    const dep = document.createElement("input"); dep.className = "p-dept"; dep.maxLength = 60;
+    dep.placeholder = "Department"; dep.setAttribute("list","deptList"); dep.value = p.dept || "";
+    extra.append(trk, dep);
+    row.append(top, extra);
     $("people").appendChild(row);
   }
   function readPeople(){
     return [...$("people").children].map(r=>({
-      name: r.querySelector("input").value.trim(),
+      name: r.querySelector(".p-name").value.trim(),
       status: r.dataset.status,
+      track: r.querySelector(".p-track").value,
+      dept: r.querySelector(".p-dept").value.trim(),
       follow: r._follow || undefined
     })).filter(p=>p.status || p.name);
   }
@@ -390,6 +473,8 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyia4kgS6J4kUQY-Vl7zauZ
         <b>${esc(p.name||"Person "+(i+1))}</b>
         <span class="chip ${esc(p.status)}">${esc(STATUS[p.status]||"")}</span>
         <span class="stage st-${st}">${esc(STAGE[st])}</span>
+        ${TRACK[p.track]?`<span class="trk tr-${p.track}">${esc(TRACK[p.track])}</span>`:""}
+        ${p.dept?`<span class="dept">${esc(p.dept)}</span>`:""}
         <span class="sp"></span>
         <button class="btn ghost small" data-fu="${esc(e.id)}|${i}">Update</button>
       </div>
@@ -406,6 +491,8 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyia4kgS6J4kUQY-Vl7zauZ
     box.innerHTML = `
       <label>Follow-up status</label>
       <select class="fu-stage">${Object.keys(STAGE).map(k=>`<option value="${k}"${k===st?" selected":""}>${STAGE[k]}</option>`).join("")}</select>
+      <label>Tracking</label>
+      <select class="fu-track"><option value="">Not set</option>${Object.keys(TRACK).map(k=>`<option value="${k}"${k===p.track?" selected":""}>${TRACK[k]}</option>`).join("")}</select>
       <div class="fu-cwrap"${st==="contract"?"":" hidden"}><label>Contract ends on (optional)</label><input type="date" class="fu-cend" value="${esc(f.contractEnd||"")}"></div>
       <label>Note</label>
       <textarea class="fu-note" maxlength="500" placeholder="e.g. Spoke again – will switch after her current contract ends"></textarea>
@@ -420,7 +507,8 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyia4kgS6J4kUQY-Vl7zauZ
       const note = box.querySelector(".fu-note").value.trim();
       const cend = stage==="contract" ? box.querySelector(".fu-cend").value : (f.contractEnd||"");
       const now = new Date().toISOString();
-      const people = (e.people||[]).map((x,j)=> j!==i ? x : Object.assign({}, x, {follow:{
+      const track = box.querySelector(".fu-track").value;
+      const people = (e.people||[]).map((x,j)=> j!==i ? x : Object.assign({}, x, {track, follow:{
         stage, contractEnd: cend,
         updates: (f.updates||[]).concat([{date:now, by:me, stage, note}])
       }}));
@@ -455,6 +543,18 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyia4kgS6J4kUQY-Vl7zauZ
     $("fJoined").textContent=fc.joined; $("fInterested").textContent=fc.interested; $("fContract").textContent=fc.contract;
     $("fPending").textContent=fc.pending; $("fNot").textContent=fc.not_interested;
 
+    // tracking + departments
+    const tc = {update:0, nps:0, finish:0, none:0}, dc = new Map();
+    entries.forEach(e=>(e.people||[]).forEach(p=>{
+      tc[TRACK[p.track]?p.track:"none"]++;
+      const k = norm(p.dept) || "~"; const c = dc.get(k) || {n: p.dept ? nice(p.dept) : "Not set", c:0}; c.c++; dc.set(k,c);
+    }));
+    $("tUpdate").textContent=tc.update; $("tNps").textContent=tc.nps; $("tFinish").textContent=tc.finish; $("tNone").textContent=tc.none;
+    const dl = [...dc.values()].sort((a,b)=>b.c-a.c);
+    $("deptChips").innerHTML = dl.length ? dl.map(d=>`<span><b>${d.c}</b> ${esc(d.n)}</span>`).join("") : "<span>–</span>";
+    const dset = new Map(DEPTS.map(d=>[norm(d),d])); entries.forEach(e=>(e.people||[]).forEach(p=>{ if(p.dept && !dset.has(norm(p.dept))) dset.set(norm(p.dept), nice(p.dept)); }));
+    $("deptList").innerHTML = [...dset.values()].map(d=>`<option value="${esc(d)}">`).join("");
+
     // overall awareness bar
     const w = v => t.people ? (v*100/t.people)+"%" : "0";
     $("barYes").style.width=w(t.yes); $("barMay").style.width=w(t.may); $("barNo").style.width=w(t.no);
@@ -486,8 +586,8 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyia4kgS6J4kUQY-Vl7zauZ
 
   // ---------- CSV download ----------
   $("dlCsv").onclick = ()=>{
-    const rows=[["Surveyor","Store location","Manager","Date","Employee asked","Knows Tesco Mobile","Follow-up status","Contract ends","Last update","Last note","Comments"]];
-    entries.forEach(e=>(e.people||[]).forEach((p,i)=>{ const f=p.follow||{}, u=(f.updates||[]).slice(-1)[0]||{}; rows.push([nice(e.by),e.location,e.manager,e.date,p.name||"Person "+(i+1),STATUS[p.status]||"",STAGE[stageOf(p)],f.contractEnd||"",(u.date||"").slice(0,10),u.note||"",e.comments]); }));
+    const rows=[["Surveyor","Store location","Manager","Date","Employee asked","Knows Tesco Mobile","Department","Tracking","Follow-up status","Contract ends","Last update","Last note","Comments"]];
+    entries.forEach(e=>(e.people||[]).forEach((p,i)=>{ const f=p.follow||{}, u=(f.updates||[]).slice(-1)[0]||{}; rows.push([nice(e.by),e.location,e.manager,e.date,p.name||"Person "+(i+1),STATUS[p.status]||"",p.dept||"",TRACK[p.track]||"",STAGE[stageOf(p)],f.contractEnd||"",(u.date||"").slice(0,10),u.note||"",e.comments]); }));
     const csv = rows.map(r=>r.map(v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"').join(",")).join("\r\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["﻿"+csv],{type:"text/csv"}));
@@ -495,12 +595,93 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyia4kgS6J4kUQY-Vl7zauZ
     document.body.appendChild(a); a.click(); a.remove();
   };
 
+
+  // ---------- colleague deals ----------
+  const R = (n, ...p) => ({n, p});
+  const DEFAULT_DEALS = {
+    iphone:{title:"iPhone", cols:["SDCD"], rows:[
+      R("Apple iPhone 16e 128GB","£26.19"), R("Apple iPhone 16 128GB","£31.59"),
+      R("Apple iPhone 16 with Apple AirPods 4 Bundle","£34.29"), R("Apple iPhone 16 with Apple iPad (A16) Black","£42.62"),
+      R("Apple iPhone 17 256GB","£34.29"), R("Apple iPhone Air 256GB","£29.79"),
+      R("Apple iPhone 17 Pro 256GB","£34.98"), R("Apple iPhone 17 Pro 256GB The Big Apple Bundle","£59.28"),
+      R("Apple iPhone 17 Pro Deep Blue 256GB with iPad A16 Wi-Fi","£45.78"), R("Apple iPhone 17 Pro Deep Blue 256GB with AirPods Pro 3","£39.48"),
+      R("Apple iPhone 17 Pro Deep Blue with Watch Series 12 42mm","£43.98"), R("Apple iPhone 17 Pro Max 256GB","£37.44"),
+      R("Apple iPhone 17 Pro Max Deep Blue 256GB with AirPods Pro 3","£41.94"), R("Apple iPhone 17 Pro Max Deep Blue 256GB with iPad A16 Wi-Fi","£49.14"),
+      R("Apple iPhone 17 Pro Max with Watch Series 12 42mm","£47.34"), R("Apple iPhone 18 Pro 256GB","£42.39"),
+      R("Apple iPhone 18 Pro 512GB","£47.79"), R("Apple iPhone 18 Pro Max 256GB","£45.09"), R("Apple iPhone 18 Pro Max 512GB","£50.49")]},
+    android:{title:"Samsung, Google & HONOR", cols:["SDCD"], rows:[
+      R("Samsung Galaxy A17 5G 128GB","£14.94"), R("Samsung Galaxy A17 5G Black with Chromebook Go","£19.89"),
+      R("Samsung Galaxy A37 5G 256GB","£23.49"), R("Samsung Galaxy S26 FE 128GB","£29.34"),
+      R("Samsung S26 FE 5G 128GB Graphite with Tab S10 FE","£43.74"), R("Samsung Galaxy S26 256GB","£36.99"),
+      R("Samsung Galaxy S26 Ultra 256GB","£45.54"), R("Samsung Galaxy S26 Ultra 256GB Black with Buds4 Pro","£48.69"),
+      R("Samsung Galaxy Z Fold8 256GB","£57.24"),
+      R("Google Pixel 10a 128GB","£26.19"), R("Google Pixel 11 256GB","£33.84"), R("Google Pixel 11 Pro 256GB","£39.24"),
+      R("Google Pixel 11 Pro XL 256GB","£44.64"), R("Google Pixel 11 Pro Fold 256GB","£59.04"),
+      R("HONOR 600 Lite 256GB","£19.44"), R("HONOR 600 Smart 5G 128GB Velvet Black with Pad X8b","£20.34"), R("HONOR Magic8 Pro 512GB","£37.44")]},
+    sim:{title:"SIM Only", cols:["12 month","24 month","SDCD"], rows:[
+      R("2GB","£8.00","£7.50","–"), R("12GB","£11.00","£10.00","–"), R("30GB","£15.00","£12.50","–"),
+      R("60GB","£17.50","£15.00","–"), R("100GB","£20.00","£17.50","–"), R("Unlimited","£30.00","£25.00","£10.00")]}
+  };
+  deals = JSON.parse(JSON.stringify(DEFAULT_DEALS));
+  if (!API_URL){ try{ const j = JSON.parse(localStorage.getItem("tm_deals")||"null"); if(j && j.iphone) deals = j; }catch(e){} }
+
+  function renderDeal(){
+    if (!dealTab) return;
+    const d = deals[dealTab]; if(!d) return;
+    $("dealCard").hidden = false;
+    $("dealTitle").textContent = d.title;
+    $("dealEdit").hidden = dealEditing; $("dealEditBar").hidden = !dealEditing; $("dealSearch").hidden = dealEditing;
+    const q = norm($("dealSearch").value);
+    const head = `<tr><th>${dealTab==="sim"?"SIM Only":"Device"}</th>${d.cols.map(c=>`<th class="pr">${esc(c)}</th>`).join("")}${dealEditing?"<th></th>":""}</tr>`;
+    const rows = d.rows.map((r,i)=>{
+      if (dealEditing) return `<tr data-ri="${i}"><td><input class="d-n" value="${esc(r.n)}"></td>${d.cols.map((c,k)=>`<td class="pr"><input class="d-p" value="${esc(r.p[k]||"")}"></td>`).join("")}<td><button type="button" class="x" data-drow="${i}" title="Remove">×</button></td></tr>`;
+      if (q && !norm(r.n).includes(q)) return "";
+      return `<tr><td>${esc(r.n)}</td>${d.cols.map((c,k)=>`<td class="pr"><b>${esc(r.p[k]||"–")}</b></td>`).join("")}</tr>`;
+    }).join("");
+    $("dealTable").innerHTML = head + (rows || `<tr><td colspan="${d.cols.length+1}" class="muted">No match</td></tr>`);
+    $("dealUpd").textContent = dealsRec && dealsRec.updatedAt ? "Prices last updated "+fmtDate(dealsRec.updatedAt)+(dealsRec.by && dealsRec.by!=="system"?" by "+dealsRec.by:"") : "";
+  }
+  function readDealTable(){
+    const d = deals[dealTab];
+    d.rows = [...$("dealTable").querySelectorAll("tr[data-ri]")].map(tr=>({
+      n: tr.querySelector(".d-n").value.trim(),
+      p: [...tr.querySelectorAll(".d-p")].map(x=>x.value.trim())
+    })).filter(r=>r.n);
+  }
+  document.querySelectorAll("[data-deal]").forEach(b=>b.onclick=()=>{
+    if (dealEditing) return;
+    dealTab = b.dataset.deal; $("dealSearch").value = ""; $("dealMsg").textContent = "";
+    document.querySelectorAll("[data-deal]").forEach(x=>x.classList.toggle("on", x===b));
+    renderDeal(); $("dealCard").scrollIntoView({behavior:"smooth", block:"start"});
+  });
+  $("dealSearch").oninput = renderDeal;
+  let dealBackup = null;
+  $("dealEdit").onclick = ()=>{ dealBackup = JSON.stringify(deals); dealEditing = true; $("dealMsg").textContent=""; renderDeal(); };
+  $("dealCancel").onclick = ()=>{ deals = JSON.parse(dealBackup); dealEditing = false; renderDeal(); };
+  $("dealAddRow").onclick = ()=>{ readDealTable(); const d = deals[dealTab]; d.rows.push({n:"", p:d.cols.map(()=> "")}); renderDeal(); const ins = $("dealTable").querySelectorAll(".d-n"); ins[ins.length-1].focus(); };
+  $("dealTable").addEventListener("click", ev=>{ const b = ev.target.closest("[data-drow]"); if(!b) return; readDealTable(); deals[dealTab].rows.splice(+b.dataset.drow,1); renderDeal(); });
+  $("dealSave").onclick = async ()=>{
+    readDealTable();
+    const now = new Date().toISOString();
+    const rec = {id: dealsRec ? dealsRec.id : DEALS_ID, manager:"-", location:DEALS_ID, date:now.slice(0,10), by: me || "system",
+      people:[], comments: JSON.stringify(deals), createdAt: dealsRec && dealsRec.createdAt ? dealsRec.createdAt : now, updatedAt: now};
+    const btn = $("dealSave"); btn.disabled = true; btn.textContent = "Saving…";
+    try{
+      await store.save(rec);
+      if (!API_URL){ try{ localStorage.setItem("tm_deals", JSON.stringify(deals)); }catch(e){} }
+      dealsRec = rec; dealEditing = false; renderDeal();
+      $("dealMsg").style.color = "var(--yes)"; $("dealMsg").textContent = "Prices saved ✓ Everyone will see the new prices.";
+      load();
+    }catch(err){ $("dealMsg").style.color = "var(--no)"; $("dealMsg").textContent = "Couldn't save – check your connection and try again."; }
+    finally{ btn.disabled = false; btn.textContent = "Save prices"; }
+  };
+
   // ---------- start ----------
   resetForm();
   let saved = ""; try{ saved = localStorage.getItem("tm_by") || ""; }catch(e){}
   if (saved) setMe(saved); else $("loginCard").hidden = false;
   load(true);
-  setInterval(()=>{ if(!document.hidden && !editingId && !document.querySelector(".fu")) load(); }, 30000);
+  setInterval(()=>{ if(!document.hidden && !editingId && !document.querySelector(".fu") && !dealEditing) load(); }, 30000);
 })();
 </script>
 </body>
