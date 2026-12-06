@@ -286,7 +286,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyia4kgS6J4kUQY-Vl7zauZ
   const isDeals = e => e && (e.id===DEALS_ID || e.location===DEALS_ID);
   const stageOf = p => (p.follow && STAGE[p.follow.stage]) ? p.follow.stage : "pending";
   let entries = [], editingId = null, me = "";
-  let deals = null, dealsRec = null, dealTab = "", dealEditing = false;
+  let deals = null, dealsRec = null, dealTab = "", dealEditing = false, remoteDeals = null;
   const norm = s => String(s||"").trim().replace(/\s+/g," ").toLowerCase();
   const nice = s => String(s||"").trim().replace(/\s+/g," ").replace(/\b\w/g,c=>c.toUpperCase());
 
@@ -295,6 +295,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyia4kgS6J4kUQY-Vl7zauZ
     async list(){
       const r = await fetch(API_URL, {cache:"no-store"});
       const j = await r.json(); if(!j.ok) throw new Error(j.error||"load failed");
+      remoteDeals = j.deals || null;
       return j.entries || [];
     },
     async post(payload){
@@ -304,7 +305,8 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyia4kgS6J4kUQY-Vl7zauZ
       return j;
     },
     save(entry){ return this.post({action:"save", entry}); },
-    remove(id){ return this.post({action:"delete", id}); }
+    remove(id){ return this.post({action:"delete", id}); },
+    saveDeals(d, by){ return this.post({action:"saveDeals", deals:d, by}); }
   } : {
     read(){ try{ return JSON.parse(localStorage.getItem(LOCAL_KEY)||"[]"); }catch(e){ return []; } },
     write(a){ try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(a)); }catch(e){} },
@@ -314,7 +316,8 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyia4kgS6J4kUQY-Vl7zauZ
       const i = a.findIndex(x=>x.id===entry.id); if(i>=0) a[i]=entry; else a.push(entry);
       this.write(a); return {ok:true,id:entry.id};
     },
-    async remove(id){ this.write(this.read().filter(x=>x.id!==id)); return {ok:true}; }
+    async remove(id){ this.write(this.read().filter(x=>x.id!==id)); return {ok:true}; },
+    async saveDeals(d){ try{ localStorage.setItem("tm_deals", JSON.stringify(d)); }catch(e){} return {ok:true, updatedAt:new Date().toISOString()}; }
   };
   if (!API_URL) $("localWarn").hidden = false;
 
@@ -323,7 +326,8 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyia4kgS6J4kUQY-Vl7zauZ
     try{
       const all = await store.list();
       const d = all.filter(isDeals).sort((a,b)=>(String(b.updatedAt)>String(a.updatedAt)?1:-1))[0];
-      if (d){ try{ const j = JSON.parse(d.comments||""); if(j && j.iphone){ deals = j; dealsRec = d; } }catch(e){} }
+      if (remoteDeals && remoteDeals.data && remoteDeals.data.iphone && !dealEditing){ deals = remoteDeals.data; dealsRec = {updatedAt: remoteDeals.updatedAt, by: remoteDeals.by}; }
+      else if (d && !dealEditing){ try{ const j = JSON.parse(d.comments||""); if(j && j.iphone){ deals = j; dealsRec = d; } }catch(e){} }
       entries = all.filter(e=>!isDeals(e));
       render(); if(!dealEditing) renderDeal();
     }
@@ -639,7 +643,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyia4kgS6J4kUQY-Vl7zauZ
       return `<tr><td>${esc(r.n)}</td>${d.cols.map((c,k)=>`<td class="pr"><b>${esc(r.p[k]||"–")}</b></td>`).join("")}</tr>`;
     }).join("");
     $("dealTable").innerHTML = head + (rows || `<tr><td colspan="${d.cols.length+1}" class="muted">No match</td></tr>`);
-    $("dealUpd").textContent = dealsRec && dealsRec.updatedAt ? "Prices last updated "+fmtDate(dealsRec.updatedAt)+(dealsRec.by && dealsRec.by!=="system"?" by "+dealsRec.by:"") : "";
+    $("dealUpd").textContent = dealsRec && dealsRec.updatedAt ? "Prices last updated "+fmtDate(dealsRec.updatedAt)+(dealsRec.by?" by "+dealsRec.by:"") : "";
   }
   function readDealTable(){
     const d = deals[dealTab];
@@ -662,14 +666,11 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyia4kgS6J4kUQY-Vl7zauZ
   $("dealTable").addEventListener("click", ev=>{ const b = ev.target.closest("[data-drow]"); if(!b) return; readDealTable(); deals[dealTab].rows.splice(+b.dataset.drow,1); renderDeal(); });
   $("dealSave").onclick = async ()=>{
     readDealTable();
-    const now = new Date().toISOString();
-    const rec = {id: dealsRec ? dealsRec.id : DEALS_ID, manager:"-", location:DEALS_ID, date:now.slice(0,10), by: me || "system",
-      people:[], comments: JSON.stringify(deals), createdAt: dealsRec && dealsRec.createdAt ? dealsRec.createdAt : now, updatedAt: now};
     const btn = $("dealSave"); btn.disabled = true; btn.textContent = "Saving…";
     try{
-      await store.save(rec);
-      if (!API_URL){ try{ localStorage.setItem("tm_deals", JSON.stringify(deals)); }catch(e){} }
-      dealsRec = rec; dealEditing = false; renderDeal();
+      const res = await store.saveDeals(deals, me || "");
+      dealsRec = {updatedAt: res.updatedAt || new Date().toISOString(), by: me};
+      dealEditing = false; renderDeal();
       $("dealMsg").style.color = "var(--yes)"; $("dealMsg").textContent = "Prices saved ✓ Everyone will see the new prices.";
       load();
     }catch(err){ $("dealMsg").style.color = "var(--no)"; $("dealMsg").textContent = "Couldn't save – check your connection and try again."; }
